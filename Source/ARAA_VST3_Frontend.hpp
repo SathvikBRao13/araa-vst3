@@ -482,18 +482,19 @@ public:
         g.fillRect (heroArea);
 
         // 2. Animated falling sakura petals reactive to audio energy
+        const float petalBoost = anyHot ? 0.35f : 0.0f;
         for (const auto& p : petals)
         {
             juce::Path petal;
             petal.addEllipse (-p.size * 0.6f, -p.size * 0.35f, p.size * 1.2f, p.size * 0.7f);
             petal.applyTransform (juce::AffineTransform::rotation (p.angle).translated (p.x, p.y));
-            g.setColour (pal.primary.interpolatedWith (pal.accent, 0.35f).withAlpha (0.42f + hit * 0.25f));
+            g.setColour (pal.primary.interpolatedWith (pal.accent, 0.35f).withAlpha (0.42f + hit * 0.25f + petalBoost * 0.5f));
             g.fillPath (petal);
         }
 
         // 3. Wide-tracked lowercase "a r a a" wordmark top-left
         g.setColour (juce::Colours::white.withAlpha (0.94f));
-        g.setFont (juce::FontOptions (21.0f, juce::Font::plain));
+        g.setFont (juce::FontOptions ((anyHot ? 24.0f : 21.0f), (anyHot ? juce::Font::bold : juce::Font::plain)));
         g.drawText ("a  r  a  a", 30, 26, 130, 28, juce::Justification::centredLeft);
 
         // 4. Floating glowing waveform (no heavy box — matches reference image!)
@@ -504,7 +505,7 @@ public:
         const float wfX = 36.0f;
         const float wfY = 175.0f;
         const float wfW = 360.0f;
-        const float wfMaxH = 44.0f;
+        const float wfMaxH = 44.0f + (anyHot ? 10.0f : 0.0f);
         const float barStep = wfW / static_cast<float> (peaks.size());
 
         for (size_t i = 0; i < peaks.size(); ++i)
@@ -563,7 +564,7 @@ public:
             auto adv = juce::Rectangle<float> (16.0f, 456.0f, w - 32.0f, 148.0f);
             g.setColour (juce::Colour (0xF0120B17));
             g.fillRoundedRectangle (adv, 6.0f);
-            g.setColour (pal.primary.withAlpha (0.35f));
+            g.setColour (anyHot ? pal.accent.withAlpha (0.85f) : pal.primary.withAlpha (0.35f));
             g.drawRoundedRectangle (adv, 6.0f, 1.0f);
 
             g.setColour (pal.accent.withAlpha (0.85f));
@@ -771,8 +772,9 @@ private:
 
         for (auto& p : petals)
         {
-            p.x += p.vx * (1.0f + smoothedTransient * 2.5f);
-            p.y += p.vy * (1.0f + smoothedRms * 1.6f);
+            const float petalBoost = anyHot ? 0.35f : 0.0f;
+            p.x += p.vx * (1.0f + smoothedTransient * 2.5f + petalBoost);
+            p.y += p.vy * (1.0f + smoothedRms * 1.6f + petalBoost);
             p.angle += p.spin;
             if (p.x < -16.0f) p.x = static_cast<float> (getWidth()) + 16.0f;
             if (p.y > 460.0f) { p.y = -12.0f; p.x = std::fmod (p.x + 197.0f, static_cast<float> (getWidth())); }

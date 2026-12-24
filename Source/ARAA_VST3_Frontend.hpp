@@ -68,7 +68,7 @@ public:
 
         ~GlowKnob() override { slider.setLookAndFeel (nullptr); }
 
-        void setColors (juce::Colour p, juce::Colour s) { primary = p; secondary = s; }
+        void setColors (juce::Colour p, juce::Colour s, juce::Colour a) { primary = p; secondary = s; accent = a; }
         void triggerFlare (float a) { flare = juce::jlimit (0.0f, 1.0f, flare + a); }
         void tickAnimation (float rms) { flare *= 0.85f; pulse = pulse * 0.86f + rms * 0.14f; }
 
@@ -81,6 +81,15 @@ public:
                 lastVal = v;
             }
         }
+
+        bool isHot() const
+        {
+            double span = juce::jmax (1e-9, slider.getMaximum() - slider.getMinimum());
+            double norm = (slider.getValue() - slider.getMinimum()) / span;
+            return norm > 0.9;
+        }
+
+        void setHot (bool hot) { hot_ = hot; }
 
         void paint (juce::Graphics& g) override
         {
@@ -101,9 +110,10 @@ public:
 
             // Soft reactive outer halo
             const float glow = juce::jlimit (0.08f, 0.90f, 0.14f + flare * 0.65f + pulse * 0.25f + (dragging ? 0.16f : 0.0f));
-            const float auraR = r + 7.0f + flare * 11.0f;
-            juce::ColourGradient aura (primary.withAlpha (glow * 0.45f), cx, cy,
-                                       primary.withAlpha (0.0f), cx + auraR, cy + auraR, true);
+            const float auraR = r + 7.0f + flare * 11.0f + (hot_ ? r * 0.15f : 0.0f);
+            const juce::Colour auraStart = hot_ ? accent : primary;
+            juce::ColourGradient aura (auraStart.withAlpha (glow * 0.45f), cx, cy,
+                                       auraStart.withAlpha (0.0f), cx + auraR, cy + auraR, true);
             g.setGradientFill (aura);
             g.fillEllipse (cx - auraR, cy - auraR, auraR * 2.0f, auraR * 2.0f);
 
@@ -119,7 +129,7 @@ public:
             // Dark matte flat 2D knob interior
             g.setColour (juce::Colour (0xE80E0A12));
             g.fillEllipse (circle);
-            g.setColour (juce::Colour (0x552E2036));
+            g.setColour (hot_ ? accent : juce::Colour (0x552E2036));
             g.drawEllipse (circle, 1.0f);
 
             // Thin glowing gradient progress arc
@@ -127,8 +137,9 @@ public:
             {
                 juce::Path arc;
                 arc.addCentredArc (cx, cy, r + 0.5f, r + 0.5f, 0.0f, startA, valA, true);
-                const float strokeW = 2.8f + flare * 2.0f;
-                juce::ColourGradient arcGrad (primary, cx - r, cy + r, secondary, cx + r, cy - r, false);
+                const float strokeW = 2.8f + flare * 2.0f + (hot_ ? 1.0f : 0.0f);
+                juce::ColourGradient arcGrad (hot_ ? accent : primary, cx - r, cy + r,
+                                               hot_ ? accent : secondary, cx + r, cy - r, false);
                 g.setGradientFill (arcGrad);
                 g.strokePath (arc, juce::PathStrokeType (strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
@@ -164,10 +175,12 @@ public:
         juce::String title;
         juce::Colour primary { 0xFFFF4DA6 };
         juce::Colour secondary { 0xFF9F7AEA };
+        juce::Colour accent { 0xFFFFC1E3 };
         double lastVal { 0.0 };
         float flare { 0.0f };
         float pulse { 0.0f };
         bool dragging { false };
+        bool hot_ { false };
     };
 
     struct ParamCallbacks
@@ -663,7 +676,7 @@ private:
     {
         const auto pal = getPalette (backend.getDirectionMood());
         for (auto& k : knobs)
-            k->setColors (pal.primary, pal.secondary);
+            k->setColors (pal.primary, pal.secondary, pal.accent);
 
         auto styleGhost = [&] (juce::TextButton& b, juce::Colour accent)
         {

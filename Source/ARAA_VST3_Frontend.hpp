@@ -68,7 +68,7 @@ public:
 
         ~GlowKnob() override { slider.setLookAndFeel (nullptr); }
 
-        void setColors (juce::Colour p, juce::Colour s) { primary = p; secondary = s; }
+        void setColors (juce::Colour p, juce::Colour s, juce::Colour a) { primary = p; secondary = s; accent = a; }
         void triggerFlare (float a) { flare = juce::jlimit (0.0f, 1.0f, flare + a); }
         void tickAnimation (float rms) { flare *= 0.85f; pulse = pulse * 0.86f + rms * 0.14f; }
 
@@ -81,6 +81,15 @@ public:
                 lastVal = v;
             }
         }
+
+        bool isHot() const
+        {
+            double span = juce::jmax (1e-9, slider.getMaximum() - slider.getMinimum());
+            double norm = (slider.getValue() - slider.getMinimum()) / span;
+            return norm > 0.9;
+        }
+
+        void setHot (bool hot) { hot_ = hot; }
 
         void paint (juce::Graphics& g) override
         {
@@ -101,14 +110,15 @@ public:
 
             // Soft reactive outer halo
             const float glow = juce::jlimit (0.08f, 0.90f, 0.14f + flare * 0.65f + pulse * 0.25f + (dragging ? 0.16f : 0.0f));
-            const float auraR = r + 7.0f + flare * 11.0f;
-            juce::ColourGradient aura (primary.withAlpha (glow * 0.45f), cx, cy,
-                                       primary.withAlpha (0.0f), cx + auraR, cy + auraR, true);
+            const float auraR = r + 7.0f + flare * 11.0f + (hot_ ? r * 0.15f : 0.0f);
+            const juce::Colour auraStart = hot_ ? accent : primary;
+            juce::ColourGradient aura (auraStart.withAlpha (glow * 0.45f), cx, cy,
+                                       auraStart.withAlpha (0.0f), cx + auraR, cy + auraR, true);
             g.setGradientFill (aura);
             g.fillEllipse (cx - auraR, cy - auraR, auraR * 2.0f, auraR * 2.0f);
 
             // Minimal N / S / E / W tick marks matching reference image
-            g.setColour (primary.withAlpha (0.55f + flare * 0.45f));
+            g.setColour ((hot_ ? accent : primary).withAlpha (0.55f + flare * 0.45f));
             const float tIn = r + 4.0f;
             const float tOut = r + 9.0f;
             g.drawLine (cx, cy - tIn, cx, cy - tOut, 1.1f);
@@ -119,7 +129,7 @@ public:
             // Dark matte flat 2D knob interior
             g.setColour (juce::Colour (0xE80E0A12));
             g.fillEllipse (circle);
-            g.setColour (juce::Colour (0x552E2036));
+            g.setColour (hot_ ? accent : juce::Colour (0x552E2036));
             g.drawEllipse (circle, 1.0f);
 
             // Thin glowing gradient progress arc
@@ -127,14 +137,15 @@ public:
             {
                 juce::Path arc;
                 arc.addCentredArc (cx, cy, r + 0.5f, r + 0.5f, 0.0f, startA, valA, true);
-                const float strokeW = 2.8f + flare * 2.0f;
-                juce::ColourGradient arcGrad (primary, cx - r, cy + r, secondary, cx + r, cy - r, false);
+                const float strokeW = 2.8f + flare * 2.0f + (hot_ ? 1.0f : 0.0f);
+                juce::ColourGradient arcGrad (hot_ ? accent : primary, cx - r, cy + r,
+                                               hot_ ? accent : secondary, cx + r, cy - r, false);
                 g.setGradientFill (arcGrad);
                 g.strokePath (arc, juce::PathStrokeType (strokeW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
 
             // Razor-clean pointer line from center to outer rim
-            g.setColour (juce::Colours::white.interpolatedWith (primary, 0.35f).withAlpha (0.95f));
+            g.setColour (juce::Colours::white.interpolatedWith (hot_ ? accent : primary, 0.35f).withAlpha (0.95f));
             g.drawLine (cx, cy,
                         cx + std::sin (valA) * (r + 1.0f),
                         cy - std::cos (valA) * (r + 1.0f), 1.6f);
@@ -164,10 +175,12 @@ public:
         juce::String title;
         juce::Colour primary { 0xFFFF4DA6 };
         juce::Colour secondary { 0xFF9F7AEA };
+        juce::Colour accent { 0xFFFFC1E3 };
         double lastVal { 0.0 };
         float flare { 0.0f };
         float pulse { 0.0f };
         bool dragging { false };
+        bool hot_ { false };
     };
 
     struct ParamCallbacks
@@ -218,6 +231,7 @@ public:
                     else if (i == 4) backend.setDeep (v);
                     else if (i == 5) backend.setTimeSec (v);
                 }
+                refreshHotState();
             };
             addAndMakeVisible (*knobs[static_cast<size_t> (i)]);
         }
@@ -258,6 +272,7 @@ public:
             for (int i = 0; i < 6; ++i)
                 knobs[static_cast<size_t> (i)]->triggerFlare (0.80f);
             flashPulse = 1.0f;
+            refreshHotState();
         };
         addAndMakeVisible (randomizeButton);
 
@@ -325,7 +340,7 @@ public:
             s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             s.setRange (minV, maxV, (maxV - minV) > 5.0 ? 1.0 : 0.01);
             s.setValue (val, juce::dontSendNotification);
-            s.onValueChange = [fn, &s] { fn (static_cast<float> (s.getValue())); };
+            s.onValueChange = [this, fn, &s] { fn (static_cast<float> (s.getValue())); refreshHotState(); };
             addChildComponent (s);
             advancedComponents.push_back (&s);
         };
@@ -467,18 +482,19 @@ public:
         g.fillRect (heroArea);
 
         // 2. Animated falling sakura petals reactive to audio energy
+        const float petalBoost = anyHot ? 0.35f : 0.0f;
         for (const auto& p : petals)
         {
             juce::Path petal;
             petal.addEllipse (-p.size * 0.6f, -p.size * 0.35f, p.size * 1.2f, p.size * 0.7f);
             petal.applyTransform (juce::AffineTransform::rotation (p.angle).translated (p.x, p.y));
-            g.setColour (pal.primary.interpolatedWith (pal.accent, 0.35f).withAlpha (0.42f + hit * 0.25f));
+            g.setColour (pal.primary.interpolatedWith (pal.accent, 0.35f).withAlpha (0.42f + hit * 0.25f + petalBoost * 0.5f));
             g.fillPath (petal);
         }
 
         // 3. Wide-tracked lowercase "a r a a" wordmark top-left
         g.setColour (juce::Colours::white.withAlpha (0.94f));
-        g.setFont (juce::FontOptions (21.0f, juce::Font::plain));
+        g.setFont (juce::FontOptions ((anyHot ? 24.0f : 21.0f), (anyHot ? juce::Font::bold : juce::Font::plain)));
         g.drawText ("a  r  a  a", 30, 26, 130, 28, juce::Justification::centredLeft);
 
         // 4. Floating glowing waveform (no heavy box — matches reference image!)
@@ -489,7 +505,7 @@ public:
         const float wfX = 36.0f;
         const float wfY = 175.0f;
         const float wfW = 360.0f;
-        const float wfMaxH = 44.0f;
+        const float wfMaxH = 44.0f + (anyHot ? 10.0f : 0.0f);
         const float barStep = wfW / static_cast<float> (peaks.size());
 
         for (size_t i = 0; i < peaks.size(); ++i)
@@ -548,7 +564,7 @@ public:
             auto adv = juce::Rectangle<float> (16.0f, 456.0f, w - 32.0f, 148.0f);
             g.setColour (juce::Colour (0xF0120B17));
             g.fillRoundedRectangle (adv, 6.0f);
-            g.setColour (pal.primary.withAlpha (0.35f));
+            g.setColour (anyHot ? pal.accent.withAlpha (0.85f) : pal.primary.withAlpha (0.35f));
             g.drawRoundedRectangle (adv, 6.0f, 1.0f);
 
             g.setColour (pal.accent.withAlpha (0.85f));
@@ -570,7 +586,7 @@ public:
         }
 
         // 6. Signature neon outer border reacting to audio RMS
-        g.setColour (pal.primary.withAlpha (0.72f + rms * 0.28f));
+        g.setColour ((anyHot ? pal.accent : pal.primary).withAlpha (0.72f + rms * 0.28f));
         g.drawRect (getLocalBounds().toFloat().reduced (0.75f), 1.5f);
     }
 
@@ -623,6 +639,27 @@ public:
 private:
     struct Petal { float x, y, vx, vy, size, angle, spin; };
 
+    bool anyHot { false };
+
+    void refreshHotState()
+    {
+        anyHot = false;
+        for (int i = 0; i < 6; ++i)
+        {
+            bool h = knobs[static_cast<size_t> (i)]->isHot();
+            if (h) anyHot = true;
+            knobs[static_cast<size_t> (i)]->setHot (h);
+        }
+        const juce::Slider* advSliders[] = { &offsetSlider, &lengthSlider, &spraySlider, &panSlider,
+                                              &revSlider, &dryWetSlider, &compSlider, &sampleGainSlider };
+        for (const juce::Slider* s : advSliders)
+        {
+            double span = juce::jmax (1e-9, s->getMaximum() - s->getMinimum());
+            double norm = (s->getValue() - s->getMinimum()) / span;
+            if (norm > 0.9) { anyHot = true; break; }
+        }
+    }
+
     void loadBackgroundArtwork()
     {
         const std::array<juce::File, 3> candidates {
@@ -663,7 +700,7 @@ private:
     {
         const auto pal = getPalette (backend.getDirectionMood());
         for (auto& k : knobs)
-            k->setColors (pal.primary, pal.secondary);
+            k->setColors (pal.primary, pal.secondary, pal.accent);
 
         auto styleGhost = [&] (juce::TextButton& b, juce::Colour accent)
         {
@@ -735,8 +772,9 @@ private:
 
         for (auto& p : petals)
         {
-            p.x += p.vx * (1.0f + smoothedTransient * 2.5f);
-            p.y += p.vy * (1.0f + smoothedRms * 1.6f);
+            const float petalBoost = anyHot ? 0.35f : 0.0f;
+            p.x += p.vx * (1.0f + smoothedTransient * 2.5f + petalBoost);
+            p.y += p.vy * (1.0f + smoothedRms * 1.6f + petalBoost);
             p.angle += p.spin;
             if (p.x < -16.0f) p.x = static_cast<float> (getWidth()) + 16.0f;
             if (p.y > 460.0f) { p.y = -12.0f; p.x = std::fmod (p.x + 197.0f, static_cast<float> (getWidth())); }
@@ -751,6 +789,7 @@ private:
         knobs[3]->setValueFromHost (backend.getMotion());
         knobs[4]->setValueFromHost (backend.getDeep());
         knobs[5]->setValueFromHost (backend.getTimeSec());
+        refreshHotState();
 
         repaint();
     }

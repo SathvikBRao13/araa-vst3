@@ -118,7 +118,7 @@ public:
             g.fillEllipse (cx - auraR, cy - auraR, auraR * 2.0f, auraR * 2.0f);
 
             // Minimal N / S / E / W tick marks matching reference image
-            g.setColour (primary.withAlpha (0.55f + flare * 0.45f));
+            g.setColour ((hot_ ? accent : primary).withAlpha (0.55f + flare * 0.45f));
             const float tIn = r + 4.0f;
             const float tOut = r + 9.0f;
             g.drawLine (cx, cy - tIn, cx, cy - tOut, 1.1f);
@@ -145,7 +145,7 @@ public:
             }
 
             // Razor-clean pointer line from center to outer rim
-            g.setColour (juce::Colours::white.interpolatedWith (primary, 0.35f).withAlpha (0.95f));
+            g.setColour (juce::Colours::white.interpolatedWith (hot_ ? accent : primary, 0.35f).withAlpha (0.95f));
             g.drawLine (cx, cy,
                         cx + std::sin (valA) * (r + 1.0f),
                         cy - std::cos (valA) * (r + 1.0f), 1.6f);
@@ -586,7 +586,7 @@ public:
         }
 
         // 6. Signature neon outer border reacting to audio RMS
-        g.setColour (pal.primary.withAlpha (0.72f + rms * 0.28f));
+        g.setColour ((anyHot ? pal.accent : pal.primary).withAlpha (0.72f + rms * 0.28f));
         g.drawRect (getLocalBounds().toFloat().reduced (0.75f), 1.5f);
     }
 
@@ -656,7 +656,7 @@ private:
         {
             double span = juce::jmax (1e-9, s->getMaximum() - s->getMinimum());
             double norm = (s->getValue() - s->getMinimum()) / span;
-            if (norm > 0.9) anyHot = true;
+            if (norm > 0.9) { anyHot = true; break; }
         }
     }
 

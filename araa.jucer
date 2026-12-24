@@ -3,16 +3,12 @@
 <JUCERPROJECT id="sXOZL7" name="araa" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" pluginFormats="buildVST3">
   <MAINGROUP id="ZCBl2v" name="araa">
-    <GROUP id="{75819284-B56F-5DF5-032A-897103CF2FF3}" name="Source">
-      <FILE id="z5RjVo" name="ARAA_VST3_Backend.hpp" compile="0" resource="0"
-            file="Source/ARAA_VST3_Backend.hpp"/>
-      <FILE id="PcTOtw" name="ARAA_VST3_Frontend.hpp" compile="0" resource="0"
-            file="Source/ARAA_VST3_Frontend.hpp"/>
-      <FILE id="ammK50" name="Mainplugin.cpp" compile="1" resource="0"
-            file="Source/Mainplugin.cpp"/>
-      <FILE id="bgImg1" name="araa_bg.jpg" compile="0" resource="0"
-            file="Source/araa_bg.jpg"/>
-    </GROUP>
+    <GROUP id="{75819284-B56F-5DF5-032A-897103CF2FF3}" name="Source"/>
+    <FILE id="z5RjVo" name="ARAA_VST3_Backend.hpp" compile="0" resource="0"
+          file="C:/Users/dvw13/.gemini/antigravity/brain/20763fb6-513f-4f72-86ed-3bb4bb70ddb3/ARAA_VST3_Backend.hpp"/>
+    <FILE id="PcTOtw" name="ARAA_VST3_Frontend.hpp" compile="0" resource="0"
+          file="C:/Users/dvw13/.gemini/antigravity/brain/20763fb6-513f-4f72-86ed-3bb4bb70ddb3/ARAA_VST3_Frontend.hpp"/>
+    <FILE id="ammK50" name="Mainplugin.cpp" compile="1" resource="0" file="C:/Users/dvw13/.gemini/antigravity/brain/20763fb6-513f-4f72-86ed-3bb4bb70ddb3/Mainplugin.cpp"/>
   </MAINGROUP>
   <MODULES>
     <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>

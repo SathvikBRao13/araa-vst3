@@ -231,6 +231,7 @@ public:
                     else if (i == 4) backend.setDeep (v);
                     else if (i == 5) backend.setTimeSec (v);
                 }
+                refreshHotState();
             };
             addAndMakeVisible (*knobs[static_cast<size_t> (i)]);
         }
@@ -271,6 +272,7 @@ public:
             for (int i = 0; i < 6; ++i)
                 knobs[static_cast<size_t> (i)]->triggerFlare (0.80f);
             flashPulse = 1.0f;
+            refreshHotState();
         };
         addAndMakeVisible (randomizeButton);
 
@@ -338,7 +340,7 @@ public:
             s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             s.setRange (minV, maxV, (maxV - minV) > 5.0 ? 1.0 : 0.01);
             s.setValue (val, juce::dontSendNotification);
-            s.onValueChange = [fn, &s] { fn (static_cast<float> (s.getValue())); };
+            s.onValueChange = [this, fn, &s] { fn (static_cast<float> (s.getValue())); refreshHotState(); };
             addChildComponent (s);
             advancedComponents.push_back (&s);
         };
@@ -636,6 +638,27 @@ public:
 private:
     struct Petal { float x, y, vx, vy, size, angle, spin; };
 
+    bool anyHot { false };
+
+    void refreshHotState()
+    {
+        anyHot = false;
+        for (int i = 0; i < 6; ++i)
+        {
+            bool h = knobs[static_cast<size_t> (i)]->isHot();
+            if (h) anyHot = true;
+            knobs[static_cast<size_t> (i)]->setHot (h);
+        }
+        const juce::Slider* advSliders[] = { &offsetSlider, &lengthSlider, &spraySlider, &panSlider,
+                                              &revSlider, &dryWetSlider, &compSlider, &sampleGainSlider };
+        for (const juce::Slider* s : advSliders)
+        {
+            double span = juce::jmax (1e-9, s->getMaximum() - s->getMinimum());
+            double norm = (s->getValue() - s->getMinimum()) / span;
+            if (norm > 0.9) anyHot = true;
+        }
+    }
+
     void loadBackgroundArtwork()
     {
         const std::array<juce::File, 3> candidates {
@@ -764,6 +787,7 @@ private:
         knobs[3]->setValueFromHost (backend.getMotion());
         knobs[4]->setValueFromHost (backend.getDeep());
         knobs[5]->setValueFromHost (backend.getTimeSec());
+        refreshHotState();
 
         repaint();
     }

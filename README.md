@@ -1,156 +1,171 @@
-# araa
+<div align="center">
 
-An intelligent ambient & granular **sample-transformation VST3 audio plugin** for Windows (x64), built with **JUCE** and **C++**.
+# a r a a
 
-> **Status:** `v0.1.0-alpha` (working prototype — active development)
+**Ambient & Granular Sample-Transformation VST3 Plugin for Windows (x64)**
 
----
+Built with **JUCE** and **C++** &bull; Designed for instant, musical atmospheres
 
-## 1. What is `araa`?
+[![Release](https://img.shields.io/github/v/release/SathvikBRao13/araa-vst3?include_prereleases&label=latest&color=ff4da6)](https://github.com/SathvikBRao13/araa-vst3/releases/tag/v0.2.0-alpha)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4)](https://github.com/SathvikBRao13/araa-vst3/releases)
+[![Format](https://img.shields.io/badge/format-VST3-8a2be2)](https://github.com/SathvikBRao13/araa-vst3/releases)
+[![Framework](https://img.shields.io/badge/framework-JUCE%20%7C%20C%2B%2B-orange)](https://juce.com/)
 
-**araa** turns short audio samples (WAV, AIFF, FLAC, OGG, MP3 — up to 30 seconds) and/or incoming DAW track audio into musical **ambient pads, evolving textures, drones, granular atmospheres, and experimental layers**.
+[Download v0.2.0-alpha](https://github.com/SathvikBRao13/araa-vst3/releases/tag/v0.2.0-alpha) &nbsp;&bull;&nbsp; [Features](#features) &nbsp;&bull;&nbsp; [Installation](#installation) &nbsp;&bull;&nbsp; [Build from Source](#build-from-source) &nbsp;&bull;&nbsp; [Roadmap](#roadmap)
 
-Instead of a traditional rack of manually configured effects, `araa` focuses on:
-- **6 intuitive macro controls** (`dream`, `grain`, `bloom`, `motion`, `deep`, `time`)
-- **Intelligent, musical randomization** (`randomize` + `A / B / C / D` variation slots)
-- **Built-in ambient FX & glue compression** so stacked granular voices stay lush and controlled
-- **A flat-2D anime/manga-inspired reactive UI** that responds to live audio energy, transients, and mood palettes
-
-**Product principle:** *Unpredictable sound design, controlled results, and music-ready output.*
+</div>
 
 ---
 
-## 2. What's Working Right Now (`v0.1.0-alpha`)
+## Overview
 
-### Core Audio Engine (`Source/ARAA_VST3_Backend.hpp`)
-- **4-voice overlapping granular slicer** with raised-cosine Hann windows:
-  - `offset` (`0–95%`) — slice start position inside the loaded sample
-  - `length` (`35–900 ms`) — grain size (tight rhythmic slices to silky ambient clouds)
-  - `spray` (`0–100%`) — position scatter around the offset
-  - `pan` (`0–100%`) — stereo spread across grain voices
-  - `reverse` (`0–95%`) — probability of reversed grains
-  - Subtle scale-quantized pitch intervals across voices
-- **Sample playback controls:**
-  - Drag-and-drop or browse loading (`WAV`, `AIFF`, `FLAC`, `OGG`, `MP3`, resampled to host rate, capped at 30s)
-  - Independent `play` / `pause`, `solo`, and separate `smp gain` (`0.0–2.5x`, does not alter the dry track input)
-  - Seamless rolling `freeze` loop buffer
-- **Ambient FX chain:**
-  - Resonant low-pass warmth filter + gentle saturation (`deep`)
-  - Stereo chorus drift + slow auto-pan (`motion`)
-  - Dual-window octave-up **shimmer** generator (`shimmer`)
-  - **BPM-synced ping-pong diffusion delay** (reads host playhead BPM when available, fallback 120 BPM)
-  - **6-comb, 3-allpass lush stereo reverb** (`bloom`)
-- **Mix & safety:**
-  - Global `dry / wet` blend control
-  - Master soft-knee **glue compressor (`comp`)** + `std::tanh` soft-clipping protection to prevent clutter and clipping
-- **Variation & randomization system:**
-  - Seeded `randomize` button generating clearly distinct, musically bounded recipes across macros, granular slicer parameters, pitch intervals, shimmer, delay divisions, and reverb room size
-  - **4 switchable variation slots (`A`, `B`, `C`, `D`)**
-- **Engine toggles & musical settings:**
-  - Toggle `granular`, `shimmer`, `space`, and `motion` independently
-  - Root Key (`C`–`B`), Scale (`free`, `major`, `minor`, `dorian`, `pent`), and Mood Palette selector
+**araa** transforms short audio samples (`WAV`, `AIFF`, `FLAC`, `OGG`, `MP3` — up to 30 seconds) and live DAW track input into evolving **ambient pads, granular clouds, drones, and harmonic textures**.
 
-### Reactive UI (`Source/ARAA_VST3_Frontend.hpp`)
-- Compact `820 × 450` flat-2D window (expands smoothly to `820 × 620` via `v advanced`)
-- Lowercase wide-tracked `a r a a` wordmark and floating glowing waveform with live playhead
-- 6 custom rotary macro knobs with N/S/E/W ticks, glowing gradient arcs, and **velocity-sensitive light flare**
-- Integrated anime artwork (`Source/araa_bg.jpg`) with dynamic mood tinting, drifting **sakura petals**, and RMS/transient-reactive outer border
-- Expandable `v advanced` drawer for granular slicer, `dry/wet`, `comp`, `smp gain`, key/scale, mood, and engine switches
+Instead of a complex rack of disconnected effects, **araa** gives you six expressive macro controls, musical randomization with four variation slots (`A`–`D`), key/scale-aware harmonic coloration, and a reactive anime-inspired flat-2D interface that responds to your audio in real time.
 
-### Plugin Wrapper (`Source/Mainplugin.cpp`)
-- Standard `juce::AudioProcessor` + `juce::AudioProcessorEditor` exposing host-automatable parameters (`dream`, `grain`, `bloom`, `motion`, `deep`, `time`, `dryWet`, `comp`, `freeze`, `samplePlay`, `sampleSolo`, `sampleGain`, `mood`, `rootKey`, `scale`)
-- Host BPM reading via `AudioPlayHead::getPosition()`
-- Plugin state save/restore (`getStateInformation` / `setStateInformation`)
+> *Unpredictable sound design, controlled results, and music-ready output.*
 
 ---
 
-## 3. Repository Structure
+## What's New in `v0.2.0-alpha`
 
-```text
-araa-vst3/
-├── araa.jucer                    # JUCE Projucer project configuration
-├── Source/
-│   ├── ARAA_VST3_Backend.hpp     # DSP engine, granular slicer, FX, compressor, randomizer
-│   ├── ARAA_VST3_Frontend.hpp    # Flat-2D reactive UI, custom glow knobs, advanced drawer
-│   ├── Mainplugin.cpp            # JUCE AudioProcessor / Editor wrapper & host parameters
-│   └── araa_bg.jpg               # Background artwork loaded dynamically by the UI
-└── README.md
-```
+- **Chroma Harmonic Resonator (`tuner` knob + `harmony` toggle):** Key- and scale-tuned harmonic coloration locked to the active `rootKey` and `scale`.
+- **Selectable Compressor Models:** Switch between `VCA`, `Opto`, `FB`, `FF1`, and `FF2` dynamics characters.
+- **Redux2 Bit-Reduction & Downsampling:** Ambient lo-fi texture engine driven by a dedicated mini `redux` GlowKnob (`rate`, `bits`, `shape`, `jitter`).
+- **Independent `dry` & `wet` Controls:** Ableton-style equal-power (`π/2`) gain law defaulting to pure wet (`dry = 0.0`, `wet = 1.0`) with zero unwanted dry bleed.
+- **Warp Modes:** `off`, `beats`, `tones`, `texture`, `complexPro`, and `reverse` warp processing with per-slot randomization.
+- **Refined UI & Artwork:** Expanded `advanced` drawer with zero border overflow, hot-state visual feedback across knobs and sliders, eye-blink artwork crossfade (`araa_bg_blink.jpg`), and updated background art (`araa_bg.png`).
+- **Backward-Compatible State:** Versioned binary state serialization keeps older DAW project presets loading cleanly.
 
 ---
 
-## 4. Install Pre-Built Alpha (Windows x64)
+## Features
 
-1. Go to **Releases** → download `araa-win-x64.zip` from **`v0.1.0-alpha`**.
-2. Extract `araa.vst3`.
-3. Copy the **`araa.vst3`** folder to:
+### Macro Controls
+| Control | Range | Role |
+| :--- | :---: | :--- |
+| **`dream`** | `0.0 – 1.0` | Lushness, diffuse wash, and ambient glue |
+| **`grain`** | `0.0 – 1.0` | Granular density, texture, and slicing activity |
+| **`bloom`** | `0.0 – 1.0` | 6-comb, 3-allpass stereo reverb tail & swell |
+| **`motion`** | `0.0 – 1.0` | Stereo chorus drift and slow modulation |
+| **`deep`** | `0.0 – 1.0` | Warmth low-pass filtering and subtle saturation |
+| **`time`** | `3.0 – 30.0 s` | Decay / evolution time scale |
+
+### Granular Slicer & Sample Engine
+- **4-voice overlapping granular engine** with raised-cosine Hann windowing
+- Controls for **`offset`** (`0–95%`), **`length`** (`35–900 ms`), **`spray`** (`0–100%`), **`pan`** (`0–100%`), and **`reverse`** (`0–95%`)
+- **Drag-and-drop sample loading** (`WAV`, `AIFF`, `FLAC`, `OGG`, `MP3`), interactive waveform scrubbing, `play`/`pause`, `solo`, rolling **`freeze`**, and independent **`smp gain`** (`0.0–2.5×`)
+- **Warp engine** with selectable modes and auto-randomized ratios across slots
+
+### Ambient FX, Color & Dynamics
+- **Chroma resonator (`tuner`)** + **`harmony`** boost tuned to `C`–`B` across `free`, `major`, `minor`, `dorian`, `pent`, and `p-dom`
+- **Dual-window octave shimmer**, **BPM-synced ping-pong diffusion delay** (tracks host playhead BPM), and **stereo reverb**
+- **Redux2** downsampling & bit-reduction (`3–16 bit`, soft shaping, jitter)
+- **Master glue compressor** (`VCA`, `Opto`, `FB`, `FF1`, `FF2`) + soft-clipping safety stage
+- **Independent `dry` / `wet` levels** using an equal-power (`π/2`) curve
+
+### Variation System & Reactive UI
+- **Seeded `randomize`** generating musically bounded recipes across macros, slicer, FX, and warp
+- **4 switchable variation slots (`A` / `B` / `C` / `D`)**
+- **Compact `820 × 450` UI** (expands smoothly to `820 × 620` with `advanced`)
+- **5 mood palettes** (`dreamy`, `dark`, `cinematic`, `energetic`, `araa pink`) with tinted artwork, drifting sakura petals, velocity-sensitive glow knobs, and hot-state visual feedback
+
+---
+
+## Host-Automatable Parameters
+
+| Category | Parameters |
+| :--- | :--- |
+| **Macros** | `dream`, `grain`, `bloom`, `motion`, `deep`, `time` |
+| **Mix & Dynamics** | `dryWet`, `dryLevel`, `wetLevel`, `comp`, `compModel` |
+| **Sample & Transport** | `freeze`, `samplePlay`, `sampleSolo`, `sampleGain` |
+| **Musical & Theme** | `mood`, `rootKey`, `scale` |
+| **Warp** | `warp`, `warpMode`, `warpAmount`, `warpRatio` |
+| **Redux2** | `reduxRate`, `reduxBits`, `reduxShape`, `reduxJitter` |
+| **Chroma** | `chroma`, `harmony` |
+
+---
+
+## Installation
+
+1. Download **`araa.v0.2.0-alpha.zip`** from the [v0.2.0-alpha Release](https://github.com/SathvikBRao13/araa-vst3/releases/tag/v0.2.0-alpha).
+2. Extract the archive so you have the **`araa.vst3`** folder.
+3. Copy **`araa.vst3`** into your system VST3 directory:
    ```text
    C:\Program Files\Common Files\VST3\
    ```
-4. Rescan VST3 plugins in your DAW (tested target: **Ableton Live 12**) and load **`araa`** on an Audio Track.
+4. Rescan VST3 plugins in your DAW (tested with **Ableton Live 12**) and insert **`araa`** on an audio track.
+
+> **Verify checksum (optional):**
+> ```powershell
+> Get-FileHash .\araa.v0.2.0-alpha.zip -Algorithm SHA256
+> # Expected: 0E7F7B6DE48003A11B98885C968889A6051CA32D39C0B97E16049B235FFD6C7B
+> ```
 
 ---
 
-## 5. Build from Source (Windows)
+## Build from Source
 
-### Requirements
+### Prerequisites
 - **Windows 10/11 (x64)**
-- **JUCE 8** (with **Projucer**) — standard modules only, no `juce_dsp` or external SDK required
-- **Visual Studio 2022** with the *Desktop development with C++* workload
+- **JUCE 8** with **Projucer** (standard modules only; no `juce_dsp` or external SDK required)
+- **Visual Studio 2022** (*Desktop development with C++* workload)
 
 ### Required JUCE Modules
 `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_plugin_client`, `juce_audio_processors`, `juce_audio_utils`, `juce_core`, `juce_data_structures`, `juce_events`, `juce_graphics`, `juce_gui_basics`, `juce_gui_extra`
 
 ### Steps
 1. Open `araa.jucer` in **Projucer**.
-2. Verify **File → Global Paths... → JUCE Modules** points to your JUCE `modules` folder.
-3. Under **Project Settings**:
-   - **Plugin Formats:** `VST3`
-   - **Plugin Channel Configurations:** leave blank (uses `BusesProperties`) or `{2, 2}`
-   - **Plugin is a Synth:** unchecked *(Audio Effect insert)*
-4. Ensure all 3 code files (`ARAA_VST3_Backend.hpp`, `ARAA_VST3_Frontend.hpp`, `Mainplugin.cpp`) are linked from `Source/`.
-5. Press **`Ctrl + S`** in Projucer to generate `Builds\VisualStudio2022\araa.sln`.
-6. Open `araa.sln` in **Visual Studio 2022**, select **`Release` / `x64`**, and press **Build → Build Solution (`F7`)**.
-7. Copy the compiled `Builds\VisualStudio2022\x64\Release\VST3\araa.vst3` into `C:\Program Files\Common Files\VST3\`.
+2. Confirm **File → Global Paths... → JUCE Modules** points to your JUCE `modules` directory.
+3. Verify the project is configured as a **VST3 Audio Effect** (`Plugin is a Synth` unchecked).
+4. Press **`Ctrl + S`** to export `Builds\VisualStudio2022\araa.sln`.
+5. Open `araa.sln` in **Visual Studio 2022**, select **`Release` / `x64`**, and build (**`F7`**).
+6. Copy `Builds\VisualStudio2022\x64\Release\VST3\araa.vst3` into `C:\Program Files\Common Files\VST3\`.
 
-*(Note: `Source/araa_bg.jpg` is loaded automatically if placed in `Source/` or next to `araa.dll` inside `araa.vst3\Contents\x86_64-win\`.)*
+> **Tip:** Place `araa_bg.png` and `araa_bg_blink.jpg` next to the compiled binary inside `araa.vst3\Contents\x86_64-win\` (already bundled in the GitHub release zip).
 
 ---
 
-## 6. Roadmap — What's Planned Next
+## Repository Structure
 
-Here is what we are planning to build and refine together:
-
-### DSP & Sound Design
-- **Spectral Engine (FFT):** True FFT freeze, blur, smear, frequency shifting, and harmonic extraction
-- **Dominant-Frequency Track ↔ Sample Morphing:** Analyse dominant frequency bands of both the live track and loaded sample so they blend cleanly without masking
-- **Better Granular + Slicing:** Beat/transient-aware slice markers on the waveform, finer per-grain pitch/envelope/overlap control, and smoother reverse crossfades
-- **Subtle Scale-Aware Auto-Tune:** Gentle, artifact-free pitch tracking & key locking (host key/scale where supported → audio estimation fallback → manual override)
-- **Offline Long Render & Export:** Background offline render up to 50s at 48 kHz / 32-bit float with **24-bit/32-bit WAV export** and drag-to-DAW testing (Ableton Live 12)
-- **Quality & Safety Checks:** Automated rejection/repair for silent renders, runaway feedback, excessive harshness, and mono/phase issues
-
-### Architecture & Performance
-- **Strict Real-Time Audio Safety:** Move all sample-loading/resampling/background rendering to worker threads with lock-free SPSC communication (zero locks or allocations inside `processBlock`)
-- **Full State & Preset Persistence:** Save/restore variation recipes (`A–D` seeds), granular slicer parameters, and engine toggles in DAW projects
-- **Embedded Binary Assets:** Bundle `araa_bg.jpg` directly via Projucer BinaryData so the `.vst3` is 100% self-contained on any PC
-- **CMake Build Target:** Optional `CMakeLists.txt` alongside Projucer for automated CI builds and unit tests
-
-### UI / UX
-- **Mood-Specific Artwork & Palettes:** Seamless visual transitions for *dreamy*, *dark*, *cinematic*, *energetic*, and *ambient* moods
-- **Interactive Waveform:** Click/drag `offset` and `length` slice overlay directly on the waveform
-- **History & Favourites:** Revisit previous seeds and save favourite recipes
+```text
+araa-vst3/
+├── araa.jucer                     # JUCE Projucer project configuration
+├── Source/
+│   ├── ARAA_VST3_Backend.hpp      # Granular, warp, chroma, redux, reverb, comp & randomizer DSP
+│   ├── ARAA_VST3_Frontend.hpp     # Reactive flat-2D UI, GlowKnobs, waveform & advanced drawer
+│   ├── Mainplugin.cpp             # AudioProcessor / Editor wrapper, parameters & state I/O
+│   ├── araa_bg.png                # Primary background artwork
+│   ├── araa_bg_blink.jpg          # Closed-eye blink crossfade artwork
+│   └── araa_bg.jpg                # Legacy background fallback
+└── README.md
+```
 
 ---
 
-## 7. Collaborating
+## Roadmap
 
-- All DSP lives in `Source/ARAA_VST3_Backend.hpp` — keep audio-thread code allocation-free and real-time safe.
-- All UI lives in `Source/ARAA_VST3_Frontend.hpp` — keep surfaces flat 2D, compact, and legible (artwork must never obscure controls).
-- Plugin/host glue lives in `Source/Mainplugin.cpp` — expose new automatable controls via `AudioParameter*` and keep state serialization in sync.
-- Do **not** commit `Builds/`, `JuceLibraryCode/`, `.vst3/`, `.dll`, or `.lib` files to Git; publish compiled builds as zipped GitHub Releases instead.
+- **Spectral Engine (FFT):** True FFT freeze, blur, smear, and harmonic extraction
+- **Track ↔ Sample Spectral Morphing:** Dominant-frequency analysis to reduce masking
+- **Transient-Aware Slicing:** Interactive waveform slice markers and smoother grain crossfades
+- **Offline Render & Export:** Background 32-bit float / 48 kHz renders up to 50s with WAV export
+- **Strict Real-Time Safety:** Fully lock-free worker-thread loading and background warping
+- **Embedded Assets & CMake:** Projucer `BinaryData` embedding and optional `CMakeLists.txt` for CI builds
+- **Preset History & Favourites:** Save and recall favorite `A–D` seeds and recipes
 
 ---
 
-## 8. Guiding Principle
+## Contributing
 
-> Every generation should feel like a different creative decision made by a sound designer. The computer should be free to experiment, but not free to ignore the user's intent, musical context, audio safety, or output quality.
+- Keep DSP in `Source/ARAA_VST3_Backend.hpp` real-time safe and allocation-free inside `processBlock`.
+- Keep UI in `Source/ARAA_VST3_Frontend.hpp` clean, flat-2D, and strictly within the drawer bounds (`y = 452..612`).
+- Expose new host parameters in `Source/Mainplugin.cpp` and guard `setStateInformation` with byte-size checks for backward compatibility.
+- Do **not** commit `Builds/`, `JuceLibraryCode/`, `.vst3/`, `.dll`, or `.lib` artifacts — publish compiled builds as zipped GitHub Releases.
+
+---
+
+<div align="center">
+
+*Every generation should feel like a different creative decision made by a sound designer.*
+
+</div>

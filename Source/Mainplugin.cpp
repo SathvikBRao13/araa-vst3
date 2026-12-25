@@ -42,7 +42,45 @@ public:
             juce::StringArray { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }, 0));
         addParameter (scaleParam = new juce::AudioParameterChoice (
             juce::ParameterID { "scale", 1 }, "scale",
-            juce::StringArray { "free", "major", "minor", "dorian", "pent" }, 2));
+            juce::StringArray { "free", "major", "minor", "dorian", "pent", "p-dom" }, 2));
+
+        // REA-extracted Warp feature (auto-randomized per A/B/C/D variation)
+        addParameter (warpEnabledParam = new juce::AudioParameterBool (
+            juce::ParameterID { "warp", 1 }, "warp", true));
+        addParameter (warpModeParam = new juce::AudioParameterChoice (
+            juce::ParameterID { "warpMode", 1 }, "warpMode",
+            juce::StringArray { "off", "beats", "tones", "texture", "complexPro", "reverse" }, 2));
+        addParameter (warpAmountParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "warpAmount", 1 }, "warpAmount", 0.0f, 1.0f, 0.55f));
+        addParameter (warpRatioParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "warpRatio", 1 }, "warpRatio", 0.5f, 2.0f, 0.92f));
+
+        // Compressor model (REA-extracted Live Compressor2 Model: VCA=0, Opto=1, FB/FF1/FF2=FET-like)
+        addParameter (compModelParam = new juce::AudioParameterChoice (
+            juce::ParameterID { "compModel", 1 }, "compModel",
+            juce::StringArray { "VCA", "Opto", "FB", "FF1", "FF2" }, 0));
+
+        // Redux2 downsample + bit-reduction (REA-extracted Live Redux2)
+        addParameter (reduxSampleRateParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "reduxRate", 1 }, "reduxRate", 0.0f, 1.0f, 1.0f));
+        addParameter (reduxBitDepthParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "reduxBits", 1 }, "reduxBits", 1.0f, 16.0f, 16.0f));
+        addParameter (reduxShapeParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "reduxShape", 1 }, "reduxShape", 0.0f, 1.0f, 1.0f));
+        addParameter (reduxJitterParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "reduxJitter", 1 }, "reduxJitter", 0.0f, 1.0f, 0.0f));
+
+        // Chroma-inspired scale/key color harmonics + Harmony boost toggle
+        addParameter (chromaParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "chroma", 1 }, "chroma", 0.0f, 1.0f, 0.42f));
+        addParameter (harmonyParam = new juce::AudioParameterBool (
+            juce::ParameterID { "harmony", 1 }, "harmony", false));
+
+        // Independent Dry / Wet level controls (Ableton pi/2 curve; default pure wet!)
+        addParameter (dryLevelParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "dryLevel", 1 }, "dryLevel", 0.0f, 1.0f, 0.0f));
+        addParameter (wetLevelParam = new juce::AudioParameterFloat (
+            juce::ParameterID { "wetLevel", 1 }, "wetLevel", 0.0f, 1.0f, 1.0f));
     }
 
     ~ARAA_PluginProcessor() override = default;
@@ -80,6 +118,19 @@ public:
         backend.setDirectionMood (moodParam->getIndex());
         backend.setRootKey (rootKeyParam->getIndex());
         backend.setScaleType (scaleParam->getIndex());
+        backend.setWarpEnabled (warpEnabledParam->get());
+        backend.setWarpMode (warpModeParam->getIndex());
+        backend.setWarpAmount (warpAmountParam->get());
+        backend.setWarpRatio (warpRatioParam->get());
+        backend.setCompModel (compModelParam->getIndex());
+        backend.setReduxSampleRate (reduxSampleRateParam->get());
+        backend.setReduxBitDepth (static_cast<int> (reduxBitDepthParam->get()));
+        backend.setReduxShape (reduxShapeParam->get());
+        backend.setReduxJitter (reduxJitterParam->get());
+        backend.setChromaAmount (chromaParam->get());
+        backend.setHarmonyEnabled (harmonyParam->get());
+        backend.setDryLevel (dryLevelParam->get());
+        backend.setWetLevel (wetLevelParam->get());
 
         backend.processBlock (buffer);
     }
@@ -115,6 +166,20 @@ public:
         s.writeInt (moodParam->getIndex());
         s.writeInt (rootKeyParam->getIndex());
         s.writeInt (scaleParam->getIndex());
+        // Warp state appended for backward compatibility with older projects
+        s.writeBool (warpEnabledParam->get());
+        s.writeInt (warpModeParam->getIndex());
+        s.writeFloat (warpAmountParam->get());
+        s.writeFloat (warpRatioParam->get());
+        s.writeInt (compModelParam->getIndex());
+        s.writeFloat (reduxSampleRateParam->get());
+        s.writeFloat (reduxBitDepthParam->get());
+        s.writeFloat (reduxShapeParam->get());
+        s.writeFloat (reduxJitterParam->get());
+        s.writeFloat (chromaParam->get());
+        s.writeBool  (harmonyParam->get());
+        s.writeFloat (dryLevelParam->get());
+        s.writeFloat (wetLevelParam->get());
     }
 
     void setStateInformation (const void* data, int sizeInBytes) override
@@ -137,6 +202,31 @@ public:
         *moodParam       = s.readInt();
         *rootKeyParam    = s.readInt();
         *scaleParam      = s.readInt();
+        if (sizeInBytes >= 72)
+        {
+            *warpEnabledParam = s.readBool();
+            *warpModeParam    = s.readInt();
+            *warpAmountParam  = s.readFloat();
+            *warpRatioParam   = s.readFloat();
+        }
+        if (sizeInBytes >= 76)
+        {
+            *compModelParam  = s.readInt();
+            *reduxSampleRateParam = s.readFloat();
+            *reduxBitDepthParam   = s.readFloat();
+            *reduxShapeParam      = s.readFloat();
+            *reduxJitterParam     = s.readFloat();
+        }
+        if (sizeInBytes >= 101)
+        {
+            *chromaParam  = s.readFloat();
+            *harmonyParam = s.readBool();
+        }
+        if (sizeInBytes >= 109)
+        {
+            *dryLevelParam = s.readFloat();
+            *wetLevelParam = s.readFloat();
+        }
     }
 
     ARAA_VST3_Backend& getBackend() noexcept { return backend; }
@@ -187,6 +277,65 @@ public:
             compParam->endChangeGesture();
             backend.setCompAmount (v);
         };
+        cb.setCompModel = [this] (int m)
+        {
+            compModelParam->setValueNotifyingHost (static_cast<float> (m));
+            backend.setCompModel (m);
+        };
+        cb.setReduxSampleRate = [this] (float v)
+        {
+            reduxSampleRateParam->beginChangeGesture();
+            reduxSampleRateParam->setValueNotifyingHost (reduxSampleRateParam->convertTo0to1 (v));
+            reduxSampleRateParam->endChangeGesture();
+            backend.setReduxSampleRate (v);
+        };
+        cb.setReduxBitDepth = [this] (int b)
+        {
+            reduxBitDepthParam->setValueNotifyingHost (static_cast<float> (b));
+            backend.setReduxBitDepth (b);
+        };
+        cb.setReduxShape = [this] (float v)
+        {
+            reduxShapeParam->beginChangeGesture();
+            reduxShapeParam->setValueNotifyingHost (reduxShapeParam->convertTo0to1 (v));
+            reduxShapeParam->endChangeGesture();
+            backend.setReduxShape (v);
+        };
+        cb.setReduxJitter = [this] (float v)
+        {
+            reduxJitterParam->beginChangeGesture();
+            reduxJitterParam->setValueNotifyingHost (reduxJitterParam->convertTo0to1 (v));
+            reduxJitterParam->endChangeGesture();
+            backend.setReduxJitter (v);
+        };
+        cb.setChroma = [this] (float v)
+        {
+            chromaParam->beginChangeGesture();
+            chromaParam->setValueNotifyingHost (chromaParam->convertTo0to1 (v));
+            chromaParam->endChangeGesture();
+            backend.setChromaAmount (v);
+        };
+        cb.setHarmony = [this] (bool b)
+        {
+            harmonyParam->beginChangeGesture();
+            harmonyParam->setValueNotifyingHost (b ? 1.0f : 0.0f);
+            harmonyParam->endChangeGesture();
+            backend.setHarmonyEnabled (b);
+        };
+        cb.setDryLevel = [this] (float v)
+        {
+            dryLevelParam->beginChangeGesture();
+            dryLevelParam->setValueNotifyingHost (dryLevelParam->convertTo0to1 (v));
+            dryLevelParam->endChangeGesture();
+            backend.setDryLevel (v);
+        };
+        cb.setWetLevel = [this] (float v)
+        {
+            wetLevelParam->beginChangeGesture();
+            wetLevelParam->setValueNotifyingHost (wetLevelParam->convertTo0to1 (v));
+            wetLevelParam->endChangeGesture();
+            backend.setWetLevel (v);
+        };
         cb.setFreeze = [this] (bool f)
         {
             freezeParam->beginChangeGesture();
@@ -207,6 +356,10 @@ public:
             soloParam->setValueNotifyingHost (s ? 1.0f : 0.0f);
             soloParam->endChangeGesture();
             backend.setSampleSolo (s);
+        };
+        cb.setBypass = [this] (bool b)
+        {
+            backend.setBypassed (b);
         };
         cb.setSampleGain = [this] (float gVal)
         {
@@ -236,6 +389,43 @@ public:
             scaleParam->endChangeGesture();
             backend.setScaleType (sc);
         };
+        cb.setWarpEnabled = [this] (bool b)
+        {
+            warpEnabledParam->beginChangeGesture();
+            warpEnabledParam->setValueNotifyingHost (b ? 1.0f : 0.0f);
+            warpEnabledParam->endChangeGesture();
+            backend.setWarpEnabled (b);
+        };
+        cb.setWarpMode = [this] (int m)
+        {
+            warpModeParam->beginChangeGesture();
+            warpModeParam->setValueNotifyingHost (warpModeParam->convertTo0to1 (static_cast<float> (m)));
+            warpModeParam->endChangeGesture();
+            backend.setWarpMode (m);
+            backend.tickWarpRender();
+        };
+        cb.setWarpAmount = [this] (float v)
+        {
+            warpAmountParam->beginChangeGesture();
+            warpAmountParam->setValueNotifyingHost (warpAmountParam->convertTo0to1 (v));
+            warpAmountParam->endChangeGesture();
+            backend.setWarpAmount (v);
+            backend.tickWarpRender();
+        };
+        cb.setWarpRatio = [this] (float r)
+        {
+            warpRatioParam->beginChangeGesture();
+            warpRatioParam->setValueNotifyingHost (warpRatioParam->convertTo0to1 (r));
+            warpRatioParam->endChangeGesture();
+            backend.setWarpRatio (r);
+            backend.tickWarpRender();
+        };
+        cb.syncWarpParams = [this] (int mode, float amount, float ratio)
+        {
+            warpModeParam->setValueNotifyingHost (warpModeParam->convertTo0to1 (static_cast<float> (mode)));
+            warpAmountParam->setValueNotifyingHost (warpAmountParam->convertTo0to1 (amount));
+            warpRatioParam->setValueNotifyingHost (warpRatioParam->convertTo0to1 (ratio));
+        };
         cb.toggleAdvancedHeight = std::move (resizeFn);
         return cb;
     }
@@ -258,6 +448,19 @@ private:
     juce::AudioParameterChoice* moodParam       { nullptr };
     juce::AudioParameterChoice* rootKeyParam    { nullptr };
     juce::AudioParameterChoice* scaleParam      { nullptr };
+    juce::AudioParameterBool*   warpEnabledParam { nullptr };
+    juce::AudioParameterChoice* warpModeParam   { nullptr };
+    juce::AudioParameterFloat*  warpAmountParam { nullptr };
+    juce::AudioParameterFloat*  warpRatioParam  { nullptr };
+    juce::AudioParameterChoice* compModelParam  { nullptr };
+    juce::AudioParameterFloat*  reduxSampleRateParam { nullptr };
+    juce::AudioParameterFloat*  reduxBitDepthParam   { nullptr };
+    juce::AudioParameterFloat*  reduxShapeParam      { nullptr };
+    juce::AudioParameterFloat*  reduxJitterParam     { nullptr };
+    juce::AudioParameterFloat*  chromaParam          { nullptr };
+    juce::AudioParameterBool*   harmonyParam         { nullptr };
+    juce::AudioParameterFloat*  dryLevelParam        { nullptr };
+    juce::AudioParameterFloat*  wetLevelParam        { nullptr };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ARAA_PluginProcessor)
 };
